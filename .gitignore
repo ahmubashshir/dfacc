@@ -1,0 +1,10 @@
+*
+!**/
+!/Makefile
+!.gitignore
+!src/*.h
+!src/*.flex
+!src/*.yy
+!src/*.cc
+!src/*.cpp
+!src/*.c
