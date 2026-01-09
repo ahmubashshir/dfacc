@@ -1,5 +1,5 @@
-BINARY ?= obj/lprotoc
-CXXFLAGS += -Isrc -I. $(shell pkg-config --cflags protobuf)
+BINARY ?= obj/dfac
+CXXFLAGS += -Isrc -I. -std=c++20
 LDFLAGS  += $(shell pkg-config --libs protobuf)
 
 # Echo function
