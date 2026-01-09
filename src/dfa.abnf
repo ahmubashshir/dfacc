@@ -1,0 +1,22 @@
+brk = 1*(LWSP)
+cnt = *(LWSP)
+char = alpha / digit / ("@" (2 * XDIGIT)) / "@@"
+chars = char *(brk char)
+name = alpha *(alpha / digit)
+
+
+
+state = "q" 1*(name)
+init-state = "in" cnt "->" cnt state cnt ";"
+accepting-state = "(" state ")"
+
+simple-state = state brk chars cnt ";"
+compound-state = "{" 1*(cnt simple-state) cnt "}"
+
+state-definition = (accepting-state / state) cnt "->" cnt (simple-state / compound-state)
+
+dfa-set = "set" cnt "{" cnt chars cnt "}" ; ok
+
+dfa-body = dfa-set brk init-state 1*(cnt state-definition) ;ok
+
+dfa  = cnt "dfa" brk name cnt "{" cnt dfa-body cnt "}" cnt ; ok
