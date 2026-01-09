@@ -42,6 +42,11 @@ __attribute__((always_inline)) static inline char xdigit(char c)  {
 	else return 0;
 }
 
+static std::string charbyte(char c) {
+	if (std::isprint(c))  return std::format("{}", c);
+	return std::format("@{:02x}", (int) c);
+}
+
 %}
 
 %start dfa;
@@ -118,7 +123,8 @@ init_state: "in" CNT "->" CNT state_name CNT ";" {
 
 simple_rule: state_name BRK chrs CNT ";" {
 	for (auto& i: $3)
-		$$.insert({i, $1});
+		if(ast.set.find(i) != ast.set.end()) $$.insert({i, $1});
+		else throw syntax_error(location(), std::format("Character '{}' not in set", charbyte(i)));
 };
 
 rule_sequence:
@@ -155,7 +161,7 @@ void print_ast(struct AST ast) {
 	std::cout << "start: " << ast.init << std::endl;
 	std::cout << "set: {";
 	for(auto& i: ast.set)
-		std::cout << " " << ((std::isprint(i))?i:static_cast<int>(i));
+		std::cout << " " << charbyte(i);
 	std::cout << " }" << std::endl;
 
 	std::cout << "states: {" << std::endl;
@@ -164,7 +170,7 @@ void print_ast(struct AST ast) {
 		          << ((i.first.second == AST::ACCEPT)?"<accept>":"<reject>")
 		          << ": {" << std::endl;
 		for(auto& j: i.second)
-			std::cout << "\t\t" << ((std::isprint(j.first))?j.first:static_cast<int>(j.first))
+			std::cout << "\t\t" << charbyte(j.first)
 			          << ": " << j.second << std::endl;
 		std::cout << "\t}" << std::endl;
 	}
