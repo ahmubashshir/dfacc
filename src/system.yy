@@ -13,7 +13,6 @@
 %code requires // *.hh
 {
 #include "lexer.h"
-#include "location.h"
 #include "util.h"
 #include <set>
 

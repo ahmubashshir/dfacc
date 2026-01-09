@@ -11,7 +11,6 @@
 #include <sstream>
 
 #include "system.tab.hh"
-#include "location.h"
 
 #undef YY_DECL
 # define YY_DECL  template<> parser::symbol_type Lexer<parser::symbol_type>::yynlex ()
