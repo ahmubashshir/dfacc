@@ -11,8 +11,7 @@ struct AST {
 	std::string name;
 	std::set<char> set;
 	std::string init;
-	std::map<std::string, enum type> states;
-	std::map<std::string, std::map<std::string, std::set<char>>> rules;
+	std::map<std::pair<std::string, enum type>, std::map<char, std::string>> rules;
 };
 
 #endif /* __AST_H__ */

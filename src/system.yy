@@ -3,6 +3,7 @@
 
 %language "c++"
 %require "3.2"
+%skeleton "lalr1.cc"
 %define api.token.constructor
 %define api.value.type variant
 
@@ -10,33 +11,47 @@
 %define parse.trace true
 %define parse.lac full
 
+%locations
+%define api.namespace {yy}
+%define api.location.file none
+
 %code requires // *.hh
 {
 #include "lexer.h"
 #include "util.h"
+#include "ast.h"
 #include <set>
 
 using chr = std::set<char>;
-using map = std::map<std::string, std::set<char>>;
+using map = std::map<char, std::string>;
 using str = std::string;
+using decl = std::pair<std::string, AST::type>;
 }
 
 %{
 #define PARSER_SOURCE
 #include "lexer.h"
 #include "ast.h"
+#include <format>
 #define yylex lexer.yynlex
 
 static struct AST ast;
-static std::string    state;
+__attribute__((always_inline)) static inline char xdigit(char c)  {
+	if(std::isdigit(c)) return c - '0';
+	else if(std::isxdigit(c)) return std::tolower(c) - 'a' + 10;
+	else return 0;
+}
 
 %}
 
-//%locations
-//%define api.location.type {yy::location}
 %start dfa;
 %parse-param {Lexer<symbol_type> &lexer}
-%token CHR  BRK ident_name state_name
+%token
+	CHR "char"
+	BRK  "space or new line"
+	BYTE "byte specification"
+	ident_name "identifier"
+	state_name "state"
 %token
   DFA     "dfa"
   SET     "set"
@@ -49,10 +64,11 @@ static std::string    state;
   TERM    ";"
 ;
 
-%type<str> reject_state accept_state state name state_name ident_name
+%type<decl> reject_state accept_state state
+%type<str> name state_name ident_name BYTE
 %type<chr> chrs
-%type<map> simple_rule complex_rule
-%type<char> CHR
+%type<map> simple_rule complex_rule rule_sequence rules
+%type<char> CHR chr
 
 %%
 
@@ -61,47 +77,61 @@ CNT: %empty | BRK;
 startblock: "{";
 endblock: "}" | "}" ";";
 
-chrs: CHR {
+chr
+	: CHR { $$ = $1; }
+	| BYTE {
+		switch($1.length()) {
+			case 2: $$ = '@'; break;
+			case 3: $$ = (xdigit($1[1]) << 4) | xdigit($1[2]); break;
+			default: throw syntax_error(location(), std::format("invalid byte specification: '{}'", $1));
+		}
+	}
+	;
+
+chrs: chr {
 	$$.insert($1);
 }
-| chrs BRK CHR  {
-	$$.insert($3);
+| chrs BRK chr  {
+	$1.insert($3);
+	$$ = $1;
 }
 ;
 
 name: ident_name | state_name;
 reject_state: state_name {
-	$$ = $1;
-	if (ast.states.find($1) == ast.states.end()) {
-		ast.states.insert({$1, AST::REJECT});
-		ast.rules.insert({$1, {}});
-	}
+	$$ = {$1, AST::REJECT};
 };
 
 accept_state: "(" reject_state ")" {
 	$$ = $2;
-	ast.states[$2] = AST::ACCEPT;
+	$$.second = AST::ACCEPT;
 };
 
 state:
-  accept_state { $$ = $1; }
-| reject_state { $$ = $1; }
+  accept_state
+| reject_state
 ;
 
-init_state: "in" CNT "->" CNT reject_state CNT ";" {
+init_state: "in" CNT "->" CNT state_name CNT ";" {
 	ast.init = $5;
 };
 
-simple_rule: state BRK chrs CNT ";" {
-	ast.rules[state].insert({$1, $3});
+simple_rule: state_name BRK chrs CNT ";" {
+	for (auto& i: $3)
+		$$.insert({i, $1});
 };
 
-rule_sequence: simple_rule |  rule_sequence BRK simple_rule;
-complex_rule: startblock CNT rule_sequence CNT endblock;
+rule_sequence:
+  simple_rule
+| rule_sequence BRK simple_rule { $1.merge($3); $$ = $1; };
+
+complex_rule: startblock CNT rule_sequence CNT endblock {$$ = $3;};
 rules: simple_rule | complex_rule;
 
-statedef: state CNT "->" CNT rules { state = $1; };
-statemap: statedef | statedef statemap;
+statedef: state CNT "->" CNT rules { ast.rules[$1] = $5; };
+statemap:
+  statedef
+| statemap CNT statedef;
 
 dfa_set: "set" CNT startblock CNT chrs CNT endblock { ast.set = $5; };
 
@@ -114,9 +144,9 @@ dfa: dfadef dfabody;
 namespace yy
 {
   // Report an error to the user.
-  auto parser::error (const std::string& msg) -> void
+  auto parser::error (const location_type& loc, const std::string& msg) -> void
   {
-    std::cerr << "\nERROR: " << msg << " on line " << lexer.lineno() << std::endl;
+    std::cerr << "\nERROR: " << msg << " on " << loc << std::endl;
   }
 }
 
@@ -125,23 +155,17 @@ void print_ast(struct AST ast) {
 	std::cout << "start: " << ast.init << std::endl;
 	std::cout << "set: {";
 	for(auto& i: ast.set)
-		std::cout << " " << i;
+		std::cout << " " << ((std::isprint(i))?i:static_cast<int>(i));
 	std::cout << " }" << std::endl;
 
 	std::cout << "states: {" << std::endl;
-	for(auto& i: ast.states)
-		std::cout << "\t" << i.first << ":\t" << i.second << std::endl;
-	std::cout << "}" << std::endl;
-
-	std::cout << "rules: {" << std::endl;
 	for(auto& i: ast.rules) {
-		std::cout << "\t" << i.first << ": {" << std::endl;
-		for(auto& j: i.second) {
-			std::cout << "\t\t" << j.first << ":";
-			for(auto& k: j.second)
-				std::cout << " " << k;
-			std::cout << std::endl;
-		}
+		std::cout << "\t" << i.first.first
+		          << ((i.first.second == AST::ACCEPT)?"<accept>":"<reject>")
+		          << ": {" << std::endl;
+		for(auto& j: i.second)
+			std::cout << "\t\t" << ((std::isprint(j.first))?j.first:static_cast<int>(j.first))
+			          << ": " << j.second << std::endl;
 		std::cout << "\t}" << std::endl;
 	}
 	std::cout << "}" << std::endl;
