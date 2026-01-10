@@ -37,6 +37,14 @@ state [qQ][[:alnum:]]+
 "{"             return parser::make_RCURL(loc);
 "}"             return parser::make_LCURL(loc);
 ";"             return parser::make_TERM(loc);
+"="             return parser::make_ASSIGN(loc);
+"+"             return parser::make_UNION(loc);
+"*"             return parser::make_INTERSECT(loc);
+"or"            return parser::make_UNION(loc);
+"and"           return parser::make_INTERSECT(loc);
+"union"         return parser::make_UNION(loc);
+"intersection"  return parser::make_INTERSECT(loc);
+
 
 {brk}			return parser::make_BRK(loc);
 {byte}          return parser::make_BYTE(yytext, loc);

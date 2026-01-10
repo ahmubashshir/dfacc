@@ -58,15 +58,18 @@ static std::string charbyte(char c) {
 	ident_name "identifier"
 	state_name "state"
 %token
-  DFA     "dfa"
-  SET     "set"
-  INIT    "in"
-  NEXT     "->"
-  RPREN   "("
-  LPREN   ")"
-  RCURL   "{"
-  LCURL   "}"
-  TERM    ";"
+  DFA       "dfa"
+  SET       "set"
+  INIT      "in"
+  NEXT      "->"
+  RPREN     "("
+  LPREN     ")"
+  RCURL     "{"
+  LCURL     "}"
+  TERM      ";"
+  ASSIGN    "="
+  UNION     "+"
+  INTERSECT "*"
 ;
 
 %type<decl> reject_state accept_state state
