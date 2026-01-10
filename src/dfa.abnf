@@ -19,4 +19,14 @@ dfa-set = "set" cnt "{" cnt chars cnt "}" ; ok
 
 dfa-body = dfa-set brk init-state 1*(cnt state-definition) ;ok
 
-dfa  = cnt "dfa" brk name cnt "{" cnt dfa-body cnt "}" cnt ; ok
+union = "or" / "|" / "union" / "+"
+intersection = "and" / "&" / "intersection" / "*"
+operation = union | intersection
+
+dfa-def  = "{" cnt dfa-body cnt "}"
+dfa-expr = dfa-expr cnt operation cnt name / name
+dfa-assign = "=" cnt dfa-expr cnt ";"
+
+dfa-oper = dfa-def / dfa-assign
+dfa  = cnt "dfa" brk name cnt dfa-oper cnt ; ok
+dfa-seq = dfa-seq brk dfa / dfa;
