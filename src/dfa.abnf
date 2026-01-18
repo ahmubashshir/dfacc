@@ -24,7 +24,9 @@ intersection = "and" / "&" / "intersection" / "*"
 operation = union | intersection
 
 dfa-def  = "{" cnt dfa-body cnt "}"
-dfa-expr = dfa-expr cnt operation cnt name / name
+dfa-bin-expr = dfa-expr cnt operation cnt dfa-expr
+dfa-expr-grp = "(" dfa-expr ")"
+dfa-expr = dfa-bin-expr / dfa-expr-grp / name
 dfa-assign = "=" cnt dfa-expr cnt ";"
 
 dfa-oper = dfa-def / dfa-assign

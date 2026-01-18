@@ -22,10 +22,19 @@
 #include "ast.h"
 #include <set>
 
-using chr = std::set<char>;
-using map = std::map<char, std::string>;
-using str = std::string;
-using decl = std::pair<std::string, AST::type>;
+namespace yy {
+	class location;
+}
+using map      = std::map<char, std::pair<yy::location, std::string>>;
+using str      = std::string;
+using decl     = AST::DFA::State;
+using DFADef   = AST::DFA::def;
+using DFARules = std::map<AST::DFA::State, map>;
+using DFASet   = AST::DFA::Set;
+using DFARule  = std::pair<AST::DFA::State, map>;
+using DFAOper  = AST::DFA::op;
+using DFA      = AST::DFA::dfa;
+// AST::DFA::Transition
 }
 
 %{
@@ -35,21 +44,16 @@ using decl = std::pair<std::string, AST::type>;
 #include <format>
 #define yylex lexer.yynlex
 
-static struct AST ast;
+static AST::AST ast;
 __attribute__((always_inline)) static inline char xdigit(char c)  {
 	if(std::isdigit(c)) return c - '0';
 	else if(std::isxdigit(c)) return std::tolower(c) - 'a' + 10;
 	else return 0;
 }
 
-static std::string charbyte(char c) {
-	if (std::isprint(c))  return std::format("{}", c);
-	return std::format("@{:02x}", (int) c);
-}
-
 %}
 
-%start dfa;
+%start source;
 %parse-param {Lexer<symbol_type> &lexer}
 %token
 	CHR "char"
@@ -72,18 +76,28 @@ static std::string charbyte(char c) {
   INTERSECT "*"
 ;
 
+%left "+"
+%left "*"
+
 %type<decl> reject_state accept_state state
-%type<str> name state_name ident_name BYTE
-%type<chr> chrs
+%type<str> name state_name ident_name init_state dfaname BYTE
 %type<map> simple_rule complex_rule rule_sequence rules
-%type<char> CHR chr
+%type<char> CHR chr operation
+%type<DFADef> dfabody
+%type<DFAOper>  binexpr expr exprgrp
+%type<DFASet> chrs dfa_set
+%type<DFARule> statedef
+%type<DFARules> statemap
+%type<DFA>      dfadef
 
 %%
 
 // Grammar Rules
 CNT: %empty | BRK;
 startblock: "{";
-endblock: "}" | "}" ";";
+endblock: "}";
+optterm: ";" | %empty;
+operation: CNT "+" CNT { $$ = '+'; } | CNT "*" CNT { $$ = '*'; };
 
 chr
 	: CHR { $$ = $1; }
@@ -121,13 +135,12 @@ state:
 ;
 
 init_state: "in" CNT "->" CNT state_name CNT ";" {
-	ast.init = $5;
+	$$ = $5;
 };
 
 simple_rule: state_name BRK chrs CNT ";" {
 	for (auto& i: $3)
-		if(ast.set.find(i) != ast.set.end()) $$.insert({i, $1});
-		else throw syntax_error(location(), std::format("Character '{}' not in set", charbyte(i)));
+		$$.insert({i, {location(), $1}});
 };
 
 rule_sequence:
@@ -137,17 +150,56 @@ rule_sequence:
 complex_rule: startblock CNT rule_sequence CNT endblock {$$ = $3;};
 rules: simple_rule | complex_rule;
 
-statedef: state CNT "->" CNT rules { ast.rules[$1] = $5; };
+statedef: state CNT "->" CNT rules { $$ = {$1, $5}; };
 statemap:
-  statedef
-| statemap CNT statedef;
+  statedef { $$.insert($1); }
+| statemap CNT statedef { $$ = $1; $1.insert($3); };
 
-dfa_set: "set" CNT startblock CNT chrs CNT endblock { ast.set = $5; };
+dfa_set: "set" CNT startblock CNT chrs CNT endblock { $$ = $5; };
+dfabody: startblock CNT dfa_set CNT init_state CNT statemap CNT endblock {
+	$$.set   = $3;
+	$$.init  = $5;
 
+	for(auto& i: $7) {
+		AST::DFA::Transition transition;
+		for(auto& j: i.second) {
+			if($$.set.find(j.first) == $$.set.end())
+				throw syntax_error(j.second.first,
+					std::format("Character '{}' not in set.\n",
+						AST::print::charbyte(j.first)
+					)
+				);
+			transition[j.first] = j.second.second;
+		}
+		$$.rules[i.first] = transition;
+	}
+};
+dfaname: CNT "dfa" BRK name  { $$ = $4; };
 
-dfabody: CNT startblock CNT dfa_set BRK init_state CNT statemap CNT endblock CNT;
-dfadef: CNT "dfa" BRK name  { ast.name = $4; };
-dfa: dfadef dfabody;
+binexpr: expr operation expr {
+	$$ = AST::DFA::make_op ($2, $1, $3);
+};
+
+exprgrp: "(" CNT expr CNT ")" {
+	$$ = $3;
+};
+
+expr: binexpr {
+	$$ = $1;
+} | exprgrp {
+	$$ = $1;
+} | name {
+	$$ = AST::DFA::make_op($1);
+};
+
+dfadef: "=" CNT expr CNT ";"  { $$ = $3; } | dfabody { $$ = $1; };
+
+dfa: dfaname CNT dfadef {
+	if(ast.find($1) != ast.end()) throw syntax_error(location(), std::format("Redefined DFA '{}'.\n", $1));
+	ast.insert_or_assign($1, $3);
+};
+
+source: dfa | source optterm dfa;
 %%
 
 namespace yy
@@ -159,34 +211,15 @@ namespace yy
   }
 }
 
-void print_ast(struct AST ast) {
-	std::cout << "name: " << ast.name << std::endl;
-	std::cout << "start: " << ast.init << std::endl;
-	std::cout << "set: {";
-	for(auto& i: ast.set)
-		std::cout << " " << charbyte(i);
-	std::cout << " }" << std::endl;
-
-	std::cout << "states: {" << std::endl;
-	for(auto& i: ast.rules) {
-		std::cout << "\t" << i.first.first
-		          << ((i.first.second == AST::ACCEPT)?"<accept>":"<reject>")
-		          << ": {" << std::endl;
-		for(auto& j: i.second)
-			std::cout << "\t\t" << charbyte(j.first)
-			          << ": " << j.second << std::endl;
-		std::cout << "\t}" << std::endl;
-	}
-	std::cout << "}" << std::endl;
-}
-
+/*
+*/
 int main() {
 
 	Lexer<yy::parser::symbol_type> lexer;
 	yy::parser parse(lexer);
 
     int ret = parse();
-	print_ast(ast);
+	AST::print::ast(ast);
 
     return ret;
 }

@@ -5,27 +5,31 @@
 %option yyclass="Lexer"
 %option yylineno
 
+
 %{
 #include <iostream>
 #include <regex>
 #include <sstream>
 
+#include "ast.h"
 #include "system.tab.hh"
 
 #undef YY_DECL
 #define YY_DECL  template<> parser::symbol_type Lexer<parser::symbol_type>::yynlex ()
-#define YY_USER_ACTION loc.columns(yyleng);
+#define YY_USER_ACTION loc.step(); loc.columns(yyleng);
 
 using parser = yy::parser;
 using namespace std;
 static yy::location loc;
 %}
-
-brk   [[:blank:]]+
+spc   [[:blank:]]
+brk   [[:blank:]]*
 chr   [[:alnum:]]
 byte  @([[:xdigit:]]{0,2}|@)
 name  [[:alpha:]][[:alnum:]]+
 state [qQ][[:alnum:]]+
+nl    [\n\r]
+
 %%
 
 "in"            return parser::make_INIT(loc);
@@ -46,13 +50,13 @@ state [qQ][[:alnum:]]+
 "intersection"  return parser::make_INTERSECT(loc);
 
 
-{brk}			return parser::make_BRK(loc);
+{spc}			return parser::make_BRK(loc);
+{brk}           ;
 {byte}          return parser::make_BYTE(yytext, loc);
 {chr}           return parser::make_CHR(yytext[0], loc);
 {state}         return parser::make_state_name(yytext, loc);
 {name}          return parser::make_ident_name(yytext, loc);
-
-[\n\r]          { /* newlines */ }
+{nl}            loc.lines();
 . 				{ /* everything else */ }
 
 <<EOF>>         return parser::make_YYEOF(loc);

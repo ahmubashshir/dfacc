@@ -1,5 +1,5 @@
 BINARY ?= obj/dfac
-CXXFLAGS += -Isrc -I. -std=c++20
+CXXFLAGS += -Isrc -I. -std=c++20 -g
 LDFLAGS  += $(shell pkg-config --libs protobuf)
 
 # Echo function
@@ -9,7 +9,7 @@ ifneq ($(shell eval 'echo -e'),-e)
 endif
 
 
-<<objects>> := obj/system.lex.o obj/system.tab.o
+<<objects>> := obj/system.lex.o obj/system.tab.o obj/ast.o
 
 
 all: $(BINARY) doc
