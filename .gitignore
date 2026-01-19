@@ -10,3 +10,4 @@
 !src/*.c
 !src/*.abnf
 !*.md
+!LICENSE
