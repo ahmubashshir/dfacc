@@ -24,10 +24,11 @@ intersection = "and" / "&" / "intersection" / "*"
 operation = union | intersection
 
 dfa-def  = "{" cnt dfa-body cnt "}"
-dfa-bin-expr = dfa-expr cnt operation cnt dfa-expr
-dfa-expr-grp = "(" dfa-expr ")"
-dfa-expr = dfa-bin-expr / dfa-expr-grp / name
-dfa-assign = "=" cnt dfa-expr cnt ";"
+
+dfa-expr-atom = name / "(" cnt dfa-expr cnt ")"
+dfa-intersect = dfa-expr-atom / dfa-intersect cnt intersection cnt dfa-expr-atom
+dfa-union     = dfa-union cnt union cnt dfa-intersect / dfa-intersect
+dfa-assign = "=" cnt dfa-union cnt ";"
 
 dfa-oper = dfa-def / dfa-assign
 dfa  = cnt "dfa" brk name cnt dfa-oper cnt ; ok
