@@ -177,8 +177,8 @@ statedef
 ;
 
 statemap
-: statedef { $$.insert($1); }
-| statemap CNT statedef { $$ = $1; $1.insert($3); }
+: statemap CNT statedef { $1.insert($3); $$ = $1; }
+| statedef { $$.insert($1); }
 ;
 
 dfa_set
