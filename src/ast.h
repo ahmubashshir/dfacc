@@ -48,6 +48,6 @@ namespace AST {
 		void ast(std::map<std::string, DFA::dfa>& ast);
 	}
 
-	using AST = std::map<std::string, AST::DFA::dfa>;
+	using ast = std::map<std::string, AST::DFA::dfa>;
 }
 #endif /* __AST_H__ */

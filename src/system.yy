@@ -44,7 +44,7 @@ using DFA      = AST::DFA::dfa;
 #include <format>
 #define yylex lexer.yynlex
 
-static AST::AST ast;
+static AST::ast ast;
 __attribute__((always_inline)) static inline char xdigit(char c)  {
 	if(std::isdigit(c)) return c - '0';
 	else if(std::isxdigit(c)) return std::tolower(c) - 'a' + 10;

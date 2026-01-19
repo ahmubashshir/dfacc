@@ -29,7 +29,7 @@ namespace AST {
 				std::cout << "states: {" << std::endl;
 				for(auto& i: d.rules) {
 					std::cout << "\t" << i.first.first
-							  << ((i.first.second == ::AST::ACCEPT)?"<accept>":"<reject>")
+							  << ((i.first.second == AST::ACCEPT)?"(a)":"(r)")
 							  << ": {" << std::endl;
 					for(auto& j: i.second)
 						std::cout << "\t\t" << charbyte(j.first)
@@ -39,7 +39,7 @@ namespace AST {
 				std::cout << "}" << std::endl;
 		}
 
-		void ast(::AST::AST& ast) {
+		void ast(AST::ast& ast) {
 			for (auto& [name, dfa]: ast) {
 				std::cout << "name: " << name << std::endl;
 				if(std::holds_alternative<DFA::op>(dfa)) {
