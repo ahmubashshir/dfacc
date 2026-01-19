@@ -1,6 +1,7 @@
 BINARY ?= obj/dfac
 CXXFLAGS += -Isrc -I. -std=c++20 -g
 LDFLAGS  += $(shell pkg-config --libs protobuf)
+BISONFLAGS += --color=auto
 
 # Echo function
 << := @echo
@@ -14,41 +15,44 @@ endif
 
 all: $(BINARY) doc
 
-%.lex.cc: %.flex
+%.lex.cc: %.flex %.tab.hh
 	$(<<) "  LEX\t" $(<:src/%=%)
 	@flex -+ -o $(@) $(<)
 
-%.tab.cc: %.yy
+%.tab.cc: %.yy %.tab.hh
 	$(<<) "BISON\t" $(<:src/%=%) $(@:src/%=%)
-	@bison -o $(@) $(<)
+	@bison $(BISONFLAGS) -Wnone -o $(@) $(<)
 
 %.tab.hh: %.yy
 	$(<<) "BISON\t" $(<:src/%=%) $(@:src/%=%)
-	@bison -o /dev/null --header=$(@) $(<)
-
+	@bison $(BISONFLAGS) -Wcex -Wall --header=$(@) $(<)
 
 obj/%.o: src/%.cc src/system.tab.hh
 	$(<<) "  CXX\t" $(<:src/%=%)
 	@mkdir -p $(shell dirname $(@))
 	@$(CXX) -c $(<) -o $(@) $(CXXFLAGS)
 
-doc/%.tab.gv: src/%.yy
+doc/%.gv: src/%.yy
 	$(<<) "BISON\t" $(<:src/%=%) $(@:doc/%=%)
 	@mkdir -p $(shell dirname $(@))
-	@bison -o $(<:src/%.yy=.%.gv.tab) --graph=$(@) $(<)
-	@$(RM) $(<:src/%.yy=.%.gv.tab)
+	@bison $(BISONFLAGS) -Wnone --graph=$(@) $(<)
 
-doc/%.tab.html: src/%.yy
+doc/%.html: src/%.yy
 	$(<<) "BISON\t" $(<:src/%=%) $(@:doc/%=%)
 	@mkdir -p $(shell dirname $(@))
-	@bison -o $(<:src/%.yy=.%.html.tab) --html=$(@) $(<)
-	@$(RM) $(<:src/%.yy=.%.html.tab) $(<:src/%.yy=.%.html.xml)
+	@bison $(BISONFLAGS) -Wnone --html=$(@) $(<)
 
-doc/%.tab.xml: src/%.yy
+doc/%.report: src/%.yy
 	$(<<) "BISON\t" $(<:src/%=%) $(@:doc/%=%)
 	@mkdir -p $(shell dirname $(@))
-	@bison -o $(<:src/%.yy=.%.xml.tab) --xml=$(@) $(<)
-	@$(RM) $(<:src/%.yy=.%.xml.tab)
+	@bison $(BISONFLAGS) -Wnone -r all --report-file=$(@) $(<)
+
+
+doc/%.xml: src/%.yy
+	$(<<) "BISON\t" $(<:src/%=%) $(@:doc/%=%)
+	@mkdir -p $(shell dirname $(@))
+	@bison $(BISONFLAGS) -Wnone --xml=$(@) $(<)
+
 
 $(BINARY): $(<<objects>>)
 	$(<<) "LINK\t" $(^:obj/%=%)
@@ -58,7 +62,7 @@ clean:
 	$(<<) "  RM\t" $(wildcard obj/** doc/**)
 	@$(RM) -f $(wildcard obj/** doc/**)
 
-doc: doc/system.tab.gv doc/system.tab.html doc/system.tab.xml
+doc: doc/system.gv doc/system.html doc/system.xml doc/system.report
 
 .PHONY: all clean install uninstall test doc
 .INTERMEDIATE: src/system.lex.cc src/system.tab.cc src/system.tab.hh
