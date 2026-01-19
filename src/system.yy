@@ -76,15 +76,12 @@ __attribute__((always_inline)) static inline char xdigit(char c)  {
   INTERSECT "*"
 ;
 
-%left "+"
-%left "*"
-
 %type<decl> reject_state accept_state state
 %type<str> name state_name ident_name init_state dfaname BYTE
 %type<map> simple_rule complex_rule rule_sequence rules
-%type<char> CHR chr operation
+%type<char> CHR chr
 %type<DFADef> dfabody
-%type<DFAOper>  binexpr expr exprgrp
+%type<DFAOper> dfaexpr dfaunion dfaintersect
 %type<DFASet> chrs dfa_set
 %type<DFARule> statedef
 %type<DFARules> statemap
@@ -109,11 +106,6 @@ endblock
 optterm
 : ";"
 | %empty
-;
-
-operation
-: CNT "+" CNT { $$ = '+'; }
-| CNT "*" CNT { $$ = '*'; }
 ;
 
 chr
@@ -167,8 +159,8 @@ simple_rule
 ;
 
 rule_sequence
-: simple_rule
-| rule_sequence BRK simple_rule { $1.merge($3); $$ = $1; }
+: rule_sequence CNT simple_rule { $1.merge($3); $$ = $1; }
+| simple_rule
 ;
 
 complex_rule
@@ -218,21 +210,29 @@ dfaname
 : CNT "dfa" BRK name  { $$ = $4; }
 ;
 
-binexpr
-: expr operation expr { $$ = AST::DFA::make_op ($2, $1, $3); }
-;
-
-exprgrp
-: "(" CNT expr CNT ")" { $$ = $3; };
-
-expr
-: binexpr {	$$ = $1; }
-| exprgrp {	$$ = $1; }
+dfaexpr
+: "(" CNT dfaunion CNT ")" {
+	$$ = $3;
+}
 | name { $$ = AST::DFA::make_op($1); }
 ;
 
+dfaintersect
+: dfaintersect CNT "*" CNT dfaexpr {
+	$$ = AST::DFA::make_op('*', $1, $5);
+}
+| dfaexpr { $$ = $1; }
+;
+
+dfaunion
+: dfaintersect CNT "+" CNT dfaunion {
+	$$ = AST::DFA::make_op('+', $1, $5);
+}
+| dfaintersect { $$ = $1; }
+;
+
 dfadef
-: "=" CNT expr CNT ";"  { $$ = $3; }
+: "=" CNT dfaunion CNT ";"  { $$ = $3; }
 | dfabody { $$ = $1; }
 ;
 
@@ -245,8 +245,8 @@ dfa
 ;
 
 source
-: dfa
-| source optterm dfa
+: source optterm dfa
+| dfa
 ;
 %%
 
