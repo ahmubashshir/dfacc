@@ -9,3 +9,4 @@
 !src/*.cpp
 !src/*.c
 !src/*.abnf
+!*.md

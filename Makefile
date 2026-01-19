@@ -34,23 +34,17 @@ obj/%.o: src/%.cc src/system.tab.hh
 doc/%.gv: src/%.yy
 	$(<<) "BISON\t" $(<:src/%=%) $(@:doc/%=%)
 	@mkdir -p $(shell dirname $(@))
-	@bison $(BISONFLAGS) -Wnone --graph=$(@) $(<)
+	@bison $(BISONFLAGS) -Wnone --graph=$(@) -o /dev/null $(<)
 
-doc/%.html: src/%.yy
-	$(<<) "BISON\t" $(<:src/%=%) $(@:doc/%=%)
+doc/%.html doc/%.xml: src/%.yy
+	$(<<) "BISON\t" $(<:src/%=%) $(<:src/%.yy=doc/%.html) $(<:src/%.yy=doc/%.xml)
 	@mkdir -p $(shell dirname $(@))
-	@bison $(BISONFLAGS) -Wnone --html=$(@) $(<)
+	@bison $(BISONFLAGS) -Wnone --html=$(<:src/%.yy=doc/%.html) -o $(<:src/%.yy=doc/%) $(<)
 
 doc/%.report: src/%.yy
 	$(<<) "BISON\t" $(<:src/%=%) $(@:doc/%=%)
 	@mkdir -p $(shell dirname $(@))
-	@bison $(BISONFLAGS) -Wnone -r all --report-file=$(@) $(<)
-
-
-doc/%.xml: src/%.yy
-	$(<<) "BISON\t" $(<:src/%=%) $(@:doc/%=%)
-	@mkdir -p $(shell dirname $(@))
-	@bison $(BISONFLAGS) -Wnone --xml=$(@) $(<)
+	@bison $(BISONFLAGS) -Wnone -r all --report-file=$(@) -o /dev/null $(<)
 
 
 $(BINARY): $(<<objects>>)
