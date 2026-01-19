@@ -27,9 +27,7 @@ all: $(BINARY) doc
 	@bison -o /dev/null --header=$(@) $(<)
 
 
-src/system.lex.cc: src/system.tab.hh
-
-obj/%.o: src/%.cc
+obj/%.o: src/%.cc src/system.tab.hh
 	$(<<) "  CXX\t" $(<:src/%=%)
 	@mkdir -p $(shell dirname $(@))
 	@$(CXX) -c $(<) -o $(@) $(CXXFLAGS)
