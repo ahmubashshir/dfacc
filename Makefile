@@ -1,6 +1,5 @@
 BINARY ?= obj/dfac
 CXXFLAGS += -Isrc -I. -std=c++20 -g
-LDFLAGS  += $(shell pkg-config --libs protobuf)
 BISONFLAGS += --color=auto
 
 # Echo function
