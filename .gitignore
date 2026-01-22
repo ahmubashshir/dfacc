@@ -10,4 +10,5 @@
 !src/*.c
 !src/*.abnf
 !*.md
+!*.dfa
 !LICENSE

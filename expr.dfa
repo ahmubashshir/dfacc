@@ -1,0 +1,6 @@
+dfa Q1 = Q1 + Q2;
+dfa Q2 = Q1 * Q2;
+dfa Q3 = Q1 + Q2 + Q3;
+dfa Q4 = Q1 * Q2 * Q3;
+dfa Q5 = Q1 + Q2 * Q3 * Q8 + Q4 + Q6 + Q7;
+dfa Q6 = Q1 * Q2 + Q3 * Q4;
